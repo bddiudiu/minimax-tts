@@ -1,0 +1,2448 @@
+{
+  "cases": [
+    {
+      "name": "mapped model is sent upstream on sync submit",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "tts-hd-alias",
+          "upstreamModel": "speech-2.8-hd",
+          "baseUrl": "https://api.minimax.cn/",
+          "apiKey": "minimax-test-key",
+          "action": "t2a_sync",
+          "requestBody": {
+            "text": "你好!",
+            "voice_setting": {
+              "voice_id": "male-qn-qingse",
+              "speed": 1.2
+            },
+            "audio_setting": {
+              "format": "mp3",
+              "sample_rate": 32000
+            }
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://api.minimax.cn/v1/t2a_v2",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer minimax-test-key"
+        },
+        "body": {
+          "model": "speech-2.8-hd",
+          "stream": false,
+          "output_format": "url",
+          "text": "你好!",
+          "voice_setting": {
+            "voice_id": "male-qn-qingse",
+            "speed": 1.2,
+            "vol": 1,
+            "pitch": 0
+          },
+          "audio_setting": {
+            "sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "mp3",
+            "channel": 1
+          }
+        },
+        "action": "t2a_sync"
+      }
+    },
+    {
+      "name": "generic task endpoint maps OpenAI shorthand voice and async mode",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "upstreamModel": "speech-2.8-turbo",
+          "baseUrl": "https://api.minimax.io",
+          "authHeader": "Bearer test-key",
+          "requestBody": {
+            "mode": "async",
+            "input": "Hello world",
+            "voice": "nova",
+            "response_format": "wav"
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://api.minimax.io/v1/t2a_async_v2",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "speech-2.8-turbo",
+          "text": "Hello world",
+          "voice_setting": {
+            "voice_id": "female-shaonv",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0
+          },
+          "audio_setting": {
+            "audio_sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "wav",
+            "channel": 2
+          }
+        },
+        "action": "t2a_async"
+      }
+    },
+    {
+      "name": "reject empty text",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-2.8-hd",
+          "upstreamModel": "speech-2.8-hd",
+          "baseUrl": "https://api.minimax.cn",
+          "apiKey": "k",
+          "requestBody": {
+            "text": "   ",
+            "voice": "alloy"
+          }
+        }
+      ],
+      "expectedError": "text must be a non-empty string"
+    },
+    {
+      "name": "reject whisper emotion on speech-2.8-hd",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-2.8-hd",
+          "upstreamModel": "speech-2.8-hd",
+          "baseUrl": "https://api.minimax.cn",
+          "apiKey": "k",
+          "requestBody": {
+            "text": "Quietly",
+            "voice_setting": {
+              "voice_id": "female-shaonv",
+              "emotion": "whisper"
+            }
+          }
+        }
+      ],
+      "expectedError": "emotion whisper is only supported by speech-2.6-hd and speech-2.6-turbo"
+    },
+    {
+      "name": "allow whisper emotion on speech-2.6-hd",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-2.6-hd",
+          "upstreamModel": "speech-2.6-hd",
+          "baseUrl": "https://api.minimax.cn",
+          "apiKey": "k",
+          "requestBody": {
+            "text": "Quietly",
+            "voice_setting": {
+              "voice_id": "female-shaonv",
+              "emotion": "whisper"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://api.minimax.cn/v1/t2a_v2",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer k"
+        },
+        "body": {
+          "model": "speech-2.6-hd",
+          "stream": false,
+          "output_format": "url",
+          "text": "Quietly",
+          "voice_setting": {
+            "voice_id": "female-shaonv",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0,
+            "emotion": "whisper"
+          },
+          "audio_setting": {
+            "sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "mp3",
+            "channel": 1
+          }
+        },
+        "action": "t2a_sync"
+      }
+    },
+    {
+      "name": "reject Persian language_boost on speech-02-hd",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-02-hd",
+          "upstreamModel": "speech-02-hd",
+          "baseUrl": "https://api.minimax.cn",
+          "apiKey": "k",
+          "requestBody": {
+            "text": "Hello",
+            "voice_setting": {
+              "voice_id": "female-shaonv"
+            },
+            "language_boost": "Persian"
+          }
+        }
+      ],
+      "expectedError": "language_boost Persian is not supported by speech-02-hd"
+    },
+    {
+      "name": "allow Persian language_boost on speech-2.8-turbo",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "upstreamModel": "speech-2.8-turbo",
+          "baseUrl": "https://api.minimax.cn",
+          "apiKey": "k",
+          "requestBody": {
+            "text": "Hello",
+            "voice_setting": {
+              "voice_id": "female-shaonv"
+            },
+            "language_boost": "Persian"
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://api.minimax.cn/v1/t2a_v2",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer k"
+        },
+        "body": {
+          "model": "speech-2.8-turbo",
+          "stream": false,
+          "output_format": "url",
+          "text": "Hello",
+          "voice_setting": {
+            "voice_id": "female-shaonv",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0
+          },
+          "audio_setting": {
+            "sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "mp3",
+            "channel": 1
+          },
+          "language_boost": "Persian"
+        },
+        "action": "t2a_sync"
+      }
+    },
+    {
+      "name": "reject text_file_id on async submit",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-2.8-hd",
+          "upstreamModel": "speech-2.8-hd",
+          "baseUrl": "https://api.minimax.cn",
+          "apiKey": "k",
+          "action": "t2a_async",
+          "requestBody": {
+            "text_file_id": 12345,
+            "voice_setting": {
+              "voice_id": "audiobook_male_1"
+            }
+          }
+        }
+      ],
+      "expectedError": "text_file_id is not supported"
+    },
+    {
+      "name": "reject callback_url",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-2.8-hd",
+          "upstreamModel": "speech-2.8-hd",
+          "baseUrl": "https://api.minimax.cn",
+          "apiKey": "k",
+          "requestBody": {
+            "text": "Hello",
+            "voice": "alloy",
+            "callback_url": "https://evil.example/hook"
+          }
+        }
+      ],
+      "expectedError": "callback_url is not supported"
+    },
+    {
+      "name": "reject streaming on task route",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "speech-2.8-hd",
+          "upstreamModel": "speech-2.8-hd",
+          "baseUrl": "https://api.minimax.cn",
+          "apiKey": "k",
+          "action": "t2a_sync",
+          "requestBody": {
+            "text": "Hello",
+            "stream": true,
+            "voice_setting": {
+              "voice_id": "female-shaonv"
+            }
+          }
+        }
+      ],
+      "expectedError": "Streaming speech is not supported on the task route"
+    },
+    {
+      "name": "extractUsage counts Han double and punctuation/emoji single",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-hd",
+          "upstreamModel": "speech-2.8-hd",
+          "requestBody": {
+            "text": "A你好， B!😀𠀀",
+            "voice": "alloy"
+          }
+        }
+      ],
+      "expected": {
+        "characters": 12,
+        "custom_voices": 0
+      }
+    },
+    {
+      "name": "extractUsage returns null for billing_ratios",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "usagePurpose": "billing_ratios",
+          "model": "speech-2.8-hd",
+          "requestBody": {
+            "text": "hello",
+            "voice": "alloy"
+          }
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "parseSubmitResponse handles sync immediate success with usage and custom voice",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "action": "t2a_sync",
+          "publicTaskId": "task_sync_1",
+          "requestBody": {
+            "audio_setting": {
+              "format": "mp3"
+            }
+          }
+        },
+        {
+          "statusCode": 200,
+          "body": {
+            "data": {
+              "audio": "https://cdn.example.com/speech.mp3",
+              "status": 2
+            },
+            "extra_info": {
+              "audio_format": "mp3",
+              "usage_characters": 26,
+              "usage_voice_count": 1
+            },
+            "trace_id": "trace-sync-1",
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "task_sync_1",
+        "taskData": {
+          "data": {
+            "audio": "https://cdn.example.com/speech.mp3",
+            "status": 2
+          },
+          "extra_info": {
+            "audio_format": "mp3",
+            "usage_characters": 26,
+            "usage_voice_count": 1
+          },
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          },
+          "trace_id": "trace-sync-1"
+        },
+        "state": {
+          "mode": "sync",
+          "audio_format": "mp3"
+        },
+        "immediate": {
+          "status": "SUCCESS",
+          "progress": "100%"
+        }
+      }
+    },
+    {
+      "name": "parseSubmitResponse sanitizes MiniMax error without leaking raw status_msg",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "action": "t2a_sync"
+        },
+        {
+          "statusCode": 200,
+          "body": {
+            "base_resp": {
+              "status_code": 1004,
+              "status_msg": "Bearer secret-upstream-key"
+            }
+          }
+        }
+      ],
+      "expectedError": "MiniMax speech synthesis failed (status_code=1004): Authentication failed"
+    },
+    {
+      "name": "parseSubmitResponse rejects missing sync audio URL",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "action": "t2a_sync"
+        },
+        {
+          "statusCode": 200,
+          "body": {
+            "data": null,
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            }
+          }
+        }
+      ],
+      "expectedError": "MiniMax returned no completed audio URL"
+    },
+    {
+      "name": "parseSubmitResponse parses async numeric task_id and strips task_token",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "action": "t2a_async",
+          "requestBody": {
+            "audio_setting": {
+              "format": "mp3"
+            }
+          }
+        },
+        {
+          "statusCode": 200,
+          "body": {
+            "task_id": 95157322514444,
+            "task_token": "eyJhbGciOiJSUzI1NiJ9.secret",
+            "file_id": 95157322514496,
+            "usage_characters": 101,
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "95157322514444",
+        "taskData": {
+          "task_id": "95157322514444",
+          "audio_format": "mp3",
+          "file_id": "95157322514496",
+          "usage_characters": 101,
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          }
+        },
+        "state": {
+          "mode": "async",
+          "audio_format": "mp3",
+          "file_id": "95157322514496",
+          "usage_characters": 101
+        }
+      }
+    },
+    {
+      "name": "parseSubmitResponse rejects async reply without task_id",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "action": "t2a_async"
+        },
+        {
+          "statusCode": 200,
+          "body": {
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            }
+          }
+        }
+      ],
+      "expectedError": "MiniMax async speech response is missing task_id"
+    },
+    {
+      "name": "buildQueryRequest constructs async query URL",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "baseUrl": "https://api.minimax.cn/",
+          "apiKey": "minimax-key",
+          "state": {
+            "mode": "async"
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://api.minimax.cn/v1/query/t2a_async_query_v2?task_id=95157322514444",
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer minimax-key"
+        }
+      }
+    },
+    {
+      "name": "parseTaskResult maps Processing to IN_PROGRESS",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "mp3",
+            "usage_characters": 101
+          }
+        },
+        {
+          "task_id": 95157322514444,
+          "status": "Processing",
+          "file_id": 95157322514496,
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "IN_PROGRESS"
+      }
+    },
+    {
+      "name": "undocumented Queueing status remains unknown",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "mp3"
+          }
+        },
+        {
+          "task_id": 95157322514444,
+          "status": "Queueing",
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN"
+      }
+    },
+    {
+      "name": "parseTaskResult maps Success with file_id to SUCCESS and preserves state",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "mp3",
+            "usage_characters": 101
+          }
+        },
+        {
+          "task_id": 95157322514444,
+          "status": "Success",
+          "file_id": 95157322514496,
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "SUCCESS",
+        "progress": "100%",
+        "state": {
+          "mode": "async",
+          "audio_format": "mp3",
+          "file_id": "95157322514496",
+          "usage_characters": 101
+        }
+      }
+    },
+    {
+      "name": "parseTaskResult maps Failed to FAILURE",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "mp3"
+          }
+        },
+        {
+          "task_id": 95157322514444,
+          "status": "Failed",
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "FAILURE",
+        "progress": "100%",
+        "reason": "MiniMax async speech synthesis failed"
+      }
+    },
+    {
+      "name": "parseTaskResult maps Expired to FAILURE",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "mp3"
+          }
+        },
+        {
+          "task_id": 95157322514444,
+          "status": "Expired",
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "FAILURE",
+        "progress": "100%",
+        "reason": "MiniMax async speech task expired"
+      }
+    },
+    {
+      "name": "parseTaskResult maps unrecognized status to UNKNOWN",
+      "hook": "parseTaskResult",
+      "args": [
+        {},
+        {
+          "task_id": 95157322514444,
+          "status": "Paused",
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN"
+      }
+    },
+    {
+      "name": "parseTaskResult maps missing status to UNKNOWN",
+      "hook": "parseTaskResult",
+      "args": [
+        {},
+        {},
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN"
+      }
+    },
+    {
+      "name": "extractUsageOnComplete settles sync characters and custom_voices",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "sync"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "extra_info": {
+            "usage_characters": 42,
+            "usage_voice_count": 1
+          }
+        }
+      ],
+      "expected": {
+        "characters": 42,
+        "custom_voices": 1
+      }
+    },
+    {
+      "name": "extractUsageOnComplete preserves explicit zero usage",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "sync"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "extra_info": {
+            "usage_characters": 0,
+            "usage_voice_count": 0
+          }
+        }
+      ],
+      "expected": {
+        "characters": 0,
+        "custom_voices": 0
+      }
+    },
+    {
+      "name": "extractUsageOnComplete returns null when usage is missing",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "sync",
+            "usage_characters": null
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {}
+      ],
+      "expected": null
+    },
+    {
+      "name": "extractUsageOnComplete reads async usage_characters from state",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "async",
+            "usage_characters": 101
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "task_id": 95157322514444,
+          "status": "Success",
+          "file_id": 95157322514496
+        }
+      ],
+      "expected": {
+        "characters": 101
+      }
+    },
+    {
+      "name": "listArtifacts returns audio artifact for completed task",
+      "hook": "listArtifacts",
+      "args": [
+        {
+          "status": "SUCCESS",
+          "data": {
+            "data": {
+              "audio": "https://cdn.example.com/speech.mp3",
+              "status": 2
+            },
+            "extra_info": {
+              "audio_format": "mp3",
+              "usage_characters": 26,
+              "usage_voice_count": 1
+            },
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            },
+            "trace_id": "trace-sync-1"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "key": "audio",
+          "type": "audio",
+          "mimeType": "audio/mpeg"
+        }
+      ]
+    },
+    {
+      "name": "buildContentRequest returns credentialless GET for sync audio URL",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "artifactKey": "audio",
+          "data": {
+            "data": {
+              "audio": "https://cdn.example.com/speech.mp3",
+              "status": 2
+            }
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://cdn.example.com/speech.mp3",
+        "method": "GET",
+        "credentialless": true
+      }
+    },
+    {
+      "name": "native createSyncSpeech decodes MiniMax /v1/t2a_v2 body",
+      "hook": "native",
+      "member": "createSyncSpeech",
+      "args": [
+        {
+          "method": "POST",
+          "path": "/v1/t2a_v2",
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "speech-2.8-hd",
+              "text": "你好",
+              "voice_setting": {
+                "voice_id": "female-shaonv"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "kind": "submit",
+        "model": "speech-2.8-hd",
+        "action": "t2a_sync",
+        "requestBody": {
+          "text": "你好",
+          "voice_setting": {
+            "voice_id": "female-shaonv",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0
+          },
+          "audio_setting": {
+            "sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "mp3",
+            "channel": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "native asyncTaskStatus renders gateway task_id and file_id",
+      "hook": "native",
+      "member": "asyncTaskStatus",
+      "args": [
+        {},
+        {
+          "task_id": "pub_task_123",
+          "status": "SUCCESS",
+          "data": {
+            "file_id": "95157322514496",
+            "status": "Success"
+          }
+        }
+      ],
+      "expected": {
+        "task_id": "pub_task_123",
+        "status": "Success",
+        "file_id": "pub_task_123",
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": "success"
+        }
+      }
+    },
+    {
+      "name": "native fileRetrieve returns gateway artifact download_url",
+      "hook": "native",
+      "member": "fileRetrieve",
+      "args": [
+        {
+          "artifacts": {
+            "audio": {
+              "key": "audio",
+              "type": "audio",
+              "mimeType": "audio/mpeg",
+              "url": "https://gateway.example.com/v1/tasks/pub_task_123/artifacts/audio/content?access=sig"
+            }
+          }
+        },
+        {
+          "task_id": "pub_task_123",
+          "status": "SUCCESS"
+        }
+      ],
+      "expected": {
+        "file": {
+          "file_id": "pub_task_123",
+          "filename": "pub_task_123.mp3",
+          "purpose": "t2a_async",
+          "download_url": "https://gateway.example.com/v1/tasks/pub_task_123/artifacts/audio/content?access=sig"
+        },
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": "success"
+        }
+      }
+    },
+    {
+      "name": "convertRequest builds hex sync request for /v1/audio/speech",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "baseUrl": "https://api.minimax.cn",
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "speech-2.8-turbo",
+          "stream": false,
+          "body": {
+            "model": "speech-2.8-turbo",
+            "input": "Hello",
+            "voice": "alloy",
+            "response_format": "mp3"
+          }
+        }
+      ],
+      "expected": {
+        "path": "/v1/t2a_v2",
+        "method": "POST",
+        "stream": false,
+        "body": {
+          "model": "speech-2.8-turbo",
+          "stream": false,
+          "output_format": "hex",
+          "text": "Hello",
+          "voice_setting": {
+            "voice_id": "male-qn-qingse",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0
+          },
+          "audio_setting": {
+            "sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "mp3",
+            "channel": 1
+          }
+        },
+        "state": {
+          "format": "mp3",
+          "sse": false
+        }
+      }
+    },
+    {
+      "name": "convertRequest builds SSE streaming request with exclude_aggregated_audio",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "baseUrl": "https://api.minimax.cn",
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "speech-2.8-hd",
+          "stream": true,
+          "body": {
+            "model": "speech-2.8-hd",
+            "input": "Stream test",
+            "voice": "female-shaonv",
+            "stream_format": "sse"
+          }
+        }
+      ],
+      "expected": {
+        "path": "/v1/t2a_v2",
+        "method": "POST",
+        "stream": true,
+        "body": {
+          "model": "speech-2.8-hd",
+          "stream": true,
+          "stream_options": {
+            "exclude_aggregated_audio": true
+          },
+          "text": "Stream test",
+          "voice_setting": {
+            "voice_id": "female-shaonv",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0
+          },
+          "audio_setting": {
+            "sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "mp3",
+            "channel": 1
+          }
+        },
+        "state": {
+          "format": "mp3",
+          "sse": true
+        }
+      }
+    },
+    {
+      "name": "convertResponse converts binary hex audio with high bytes >= 0x80 accurately to base64",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "state": {
+            "format": "mp3",
+            "sse": false
+          }
+        },
+        {
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\"data\":{\"audio\":\"fffb9064\",\"status\":2},\"extra_info\":{\"audio_format\":\"mp3\",\"usage_characters\":5},\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"}}"
+        }
+      ],
+      "expected": {
+        "bodyBase64": "//uQZA==",
+        "contentType": "audio/mpeg"
+      }
+    },
+    {
+      "name": "convertResponse maps MiniMax status_code 1004 to HTTP 401 error",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "state": {
+            "format": "mp3",
+            "sse": false
+          }
+        },
+        {
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\"base_resp\":{\"status_code\":1004,\"status_msg\":\"invalid key\"}}"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 401,
+          "message": "MiniMax speech synthesis failed (status_code=1004): Authentication failed; check the channel API key and MiniMax API region",
+          "code": "1004"
+        }
+      }
+    },
+    {
+      "name": "convertStreamEvent emits speech.audio.delta and speech.audio.done with usage",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "state": {
+            "format": "mp3",
+            "sse": true
+          }
+        },
+        {
+          "data": "{\"data\":{\"audio\":\"fffb9064\",\"status\":2},\"extra_info\":{\"usage_characters\":11},\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"}}"
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "data": {
+              "type": "speech.audio.delta",
+              "audio": "//uQZA=="
+            }
+          },
+          {
+            "data": {
+              "type": "speech.audio.done",
+              "usage": {
+                "input_tokens": 11,
+                "output_tokens": 0,
+                "total_tokens": 11
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reject spoofed character facts before reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "characters": 0
+          }
+        }
+      ],
+      "expectedError": "Unsupported speech option: characters"
+    },
+    {
+      "name": "reject custom voice facts from clients",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "custom_voices": 0
+          }
+        }
+      ],
+      "expectedError": "Unsupported speech option: custom_voices"
+    },
+    {
+      "name": "reject metadata replacing the billed input",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "metadata": {
+              "text": "other"
+            }
+          }
+        }
+      ],
+      "expectedError": "Unsupported speech option: metadata"
+    },
+    {
+      "name": "reject conflicting request text",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "text": "other"
+          }
+        }
+      ],
+      "expectedError": "not conflicting values"
+    },
+    {
+      "name": "reject duplicate voice selectors",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "voice_setting": {
+              "voice_id": "voice-two"
+            }
+          }
+        }
+      ],
+      "expectedError": "Provide either voice or voice_setting.voice_id"
+    },
+    {
+      "name": "reject overriding the native route mode",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "mode": "async"
+          }
+        }
+      ],
+      "expectedError": "mode conflicts"
+    },
+    {
+      "name": "reject an invalid playback speed",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "speed": 0
+          }
+        }
+      ],
+      "expectedError": "speed must be between"
+    },
+    {
+      "name": "reject per-chunk subtitles on a task",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "subtitle_type": "word_streaming"
+          }
+        }
+      ],
+      "expectedError": "Non-streaming subtitle_type"
+    },
+    {
+      "name": "reject unsupported mode on a generic request",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "mode": "batch"
+          }
+        }
+      ],
+      "expectedError": "mode must be sync or async"
+    },
+    {
+      "name": "reject contradictory audio formats",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "audio_setting": {
+              "format": "wav"
+            },
+            "response_format": "mp3"
+          }
+        }
+      ],
+      "expectedError": "Conflicting audio formats"
+    },
+    {
+      "name": "reject mixing with an explicit voice ID",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "speech-2.8-turbo",
+          "action": "t2a_sync",
+          "requestBody": {
+            "input": "A你好",
+            "voice": "alloy",
+            "timbre_weights": [
+              {
+                "voice_id": "A",
+                "weight": 20
+              }
+            ]
+          }
+        }
+      ],
+      "expectedError": "Leave voice_id empty"
+    },
+    {
+      "name": "reject an unmapped model",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "not-a-voice-model",
+          "requestBody": {}
+        }
+      ],
+      "expectedError": "Unsupported MiniMax speech model"
+    },
+    {
+      "name": "preserve explicit zero pitch and false normalization for a native request",
+      "hook": "native",
+      "member": "createSyncSpeech",
+      "args": [
+        {
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "speech-2.8-turbo",
+              "text": "Hi",
+              "voice_setting": {
+                "voice_id": "alloy",
+                "pitch": 0,
+                "text_normalization": false
+              },
+              "aigc_watermark": false
+            }
+          }
+        }
+      ],
+      "expected": {
+        "kind": "submit",
+        "action": "t2a_sync",
+        "model": "speech-2.8-turbo",
+        "requestBody": {
+          "text": "Hi",
+          "voice_setting": {
+            "voice_id": "alloy",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0,
+            "text_normalization": false
+          },
+          "audio_setting": {
+            "sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "mp3",
+            "channel": 1
+          },
+          "aigc_watermark": false
+        }
+      }
+    },
+    {
+      "name": "native async shorthand normalizes a WAV request",
+      "hook": "native",
+      "member": "createAsyncSpeech",
+      "args": [
+        {
+          "body": {
+            "kind": "json",
+            "value": {
+              "model": "speech-2.8-turbo",
+              "input": "Hi",
+              "voice": "nova",
+              "response_format": "wav"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "kind": "submit",
+        "action": "t2a_async",
+        "model": "speech-2.8-turbo",
+        "requestBody": {
+          "text": "Hi",
+          "voice_setting": {
+            "voice_id": "female-shaonv",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0
+          },
+          "audio_setting": {
+            "audio_sample_rate": 32000,
+            "bitrate": 128000,
+            "format": "wav",
+            "channel": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "reject non-JSON native speech",
+      "hook": "native",
+      "member": "createAsyncSpeech",
+      "args": [
+        {
+          "body": {
+            "kind": "form"
+          }
+        }
+      ],
+      "expectedError": "JSON body required"
+    },
+    {
+      "name": "native async receipt only presents public identifiers",
+      "hook": "native",
+      "member": "asyncTaskCreated",
+      "args": [
+        {},
+        {
+          "task_id": "public-1",
+          "data": {
+            "task_id": "95157322514444",
+            "audio_format": "mp3",
+            "file_id": "95157322514496",
+            "usage_characters": 101,
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": "success"
+        },
+        "task_id": "public-1",
+        "file_id": "public-1",
+        "usage_characters": 101
+      }
+    },
+    {
+      "name": "native sync replies include URL and actual usage",
+      "hook": "native",
+      "member": "syncSpeechCreated",
+      "args": [
+        {},
+        {
+          "task_id": "public-2",
+          "data": {
+            "data": {
+              "audio": "https://cdn.example.com/speech.mp3",
+              "status": 2
+            },
+            "extra_info": {
+              "audio_format": "mp3",
+              "usage_characters": 26,
+              "usage_voice_count": 1
+            },
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            },
+            "trace_id": "trace-sync-1"
+          }
+        }
+      ],
+      "expected": {
+        "data": {
+          "audio": "https://cdn.example.com/speech.mp3",
+          "status": 2
+        },
+        "extra_info": {
+          "audio_format": "mp3",
+          "usage_characters": 26,
+          "usage_voice_count": 1
+        },
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": "success"
+        },
+        "trace_id": "trace-sync-1",
+        "task_id": "public-2"
+      }
+    },
+    {
+      "name": "native failed response preserves expired status without copying private upstream messages",
+      "hook": "native",
+      "member": "asyncTaskStatus",
+      "args": [
+        {},
+        {
+          "task_id": "public-2",
+          "status": "FAILURE",
+          "data": {
+            "status": "Expired",
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "private"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": "success"
+        },
+        "task_id": "public-2",
+        "status": "Expired"
+      }
+    },
+    {
+      "name": "reject invalid audio URL containing userinfo",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "publicTaskId": "p"
+        },
+        {
+          "body": {
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            },
+            "data": {
+              "status": 2,
+              "audio": "https://user@cdn.example.org/clip"
+            }
+          }
+        }
+      ],
+      "expectedError": "no completed audio URL"
+    },
+    {
+      "name": "reject an unexpected audio format",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "publicTaskId": "p"
+        },
+        {
+          "body": {
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            },
+            "data": {
+              "status": 2,
+              "audio": "https://cdn.example.org/clip"
+            },
+            "extra_info": {
+              "audio_format": "wav"
+            }
+          }
+        }
+      ],
+      "expectedError": "unexpected audio format"
+    },
+    {
+      "name": "reject missing success envelope",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {},
+        {
+          "body": {
+            "data": {
+              "status": 2,
+              "audio": "https://cdn.example.org/x"
+            }
+          }
+        }
+      ],
+      "expectedError": "missing base_resp"
+    },
+    {
+      "name": "reject unsafe numeric upstream identifiers",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "action": "t2a_async"
+        },
+        {
+          "body": {
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            },
+            "task_id": 9007199254740992
+          }
+        }
+      ],
+      "expectedError": "missing task_id"
+    },
+    {
+      "name": "preserve a large decimal string task ID",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "taskId": "9223372036854775807",
+          "apiKey": "local-only",
+          "baseUrl": "https://api.minimax.io/"
+        }
+      ],
+      "expected": {
+        "method": "GET",
+        "url": "https://api.minimax.io/v1/query/t2a_async_query_v2?task_id=9223372036854775807",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer local-only"
+        }
+      }
+    },
+    {
+      "name": "no polling a synchronous job",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "state": {
+            "mode": "sync"
+          }
+        }
+      ],
+      "expectedError": "no remote task"
+    },
+    {
+      "name": "do not accept success from another task",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          },
+          "status": "Success",
+          "task_id": 1234,
+          "file_id": 5678
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN",
+        "reason": "MiniMax returned a missing or mismatched task ID"
+      }
+    },
+    {
+      "name": "do not accept a malformed file id",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          },
+          "status": "Success",
+          "task_id": "95157322514444",
+          "file_id": "0"
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN",
+        "reason": "MiniMax reported Success without a valid file_id"
+      }
+    },
+    {
+      "name": "success uses the submit file ID when the query omits it",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          },
+          "task_id": "95157322514444",
+          "status": "Success"
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "SUCCESS",
+        "progress": "100%",
+        "state": {
+          "mode": "async",
+          "audio_format": "wav",
+          "usage_characters": 0,
+          "file_id": "95157322514496"
+        }
+      }
+    },
+    {
+      "name": "an undocumented Preparing state is not a queue",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          },
+          "task_id": "95157322514444",
+          "status": "Preparing"
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN"
+      }
+    },
+    {
+      "name": "malformed poll envelope is unknown",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "task_id": "95157322514444",
+          "status": "Processing",
+          "base_resp": {
+            "status_code": "0"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN"
+      }
+    },
+    {
+      "name": "rate limiting leaves the task pending for host retries",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "base_resp": {
+            "status_code": 1002,
+            "status_msg": "hidden"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN",
+        "reason": "MiniMax speech synthesis failed (status_code=1002): Rate limit exceeded"
+      }
+    },
+    {
+      "name": "permanent business error uses a sanitized reason",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "base_resp": {
+            "status_code": 2013,
+            "status_msg": "hidden"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "FAILURE",
+        "progress": "100%",
+        "reason": "MiniMax speech synthesis failed (status_code=2013): Invalid request parameters"
+      }
+    },
+    {
+      "name": "skip invalid character usage and keep an independently measured voice",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "sync"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "extra_info": {
+            "usage_characters": -1,
+            "usage_voice_count": 1
+          }
+        }
+      ],
+      "expected": {
+        "custom_voices": 1
+      }
+    },
+    {
+      "name": "skip an implausible voice count while preserving character usage",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "sync"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "extra_info": {
+            "usage_characters": 19998,
+            "usage_voice_count": 5
+          }
+        }
+      ],
+      "expected": {
+        "characters": 19998
+      }
+    },
+    {
+      "name": "do not turn a missing character measurement into zero",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "sync"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "extra_info": {
+            "word_count": 22
+          }
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "reject fractional character usage",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "sync"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "extra_info": {
+            "usage_characters": 1.5
+          }
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "reject excessive synchronous usage",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "sync"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "extra_info": {
+            "usage_characters": 19999
+          }
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "async success preserves a real zero character count",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "base_resp": {
+            "status_code": 0,
+            "status_msg": "success"
+          },
+          "status": "Success",
+          "file_id": "95157322514496"
+        }
+      ],
+      "expected": {
+        "characters": 0
+      }
+    },
+    {
+      "name": "async usage is limited to the direct text maximum",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "state": {
+            "mode": "async",
+            "usage_characters": 100001
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {}
+      ],
+      "expected": null
+    },
+    {
+      "name": "processing has no completion usage",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          }
+        },
+        {
+          "status": "IN_PROGRESS"
+        },
+        {}
+      ],
+      "expected": null
+    },
+    {
+      "name": "async audio format survives the raw poll snapshot",
+      "hook": "listArtifacts",
+      "args": [
+        {
+          "status": "SUCCESS",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          },
+          "data": {
+            "base_resp": {
+              "status_code": 0,
+              "status_msg": "success"
+            },
+            "status": "Success",
+            "file_id": 95157322514496
+          }
+        }
+      ],
+      "expected": [
+        {
+          "key": "audio",
+          "type": "audio",
+          "mimeType": "audio/wav"
+        }
+      ]
+    },
+    {
+      "name": "failed tasks have no audio",
+      "hook": "listArtifacts",
+      "args": [
+        {
+          "status": "FAILURE",
+          "data": {
+            "file_id": "95157322514496"
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "async binary download stays on the configured channel origin",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "taskId": "95157322514444",
+          "state": {
+            "mode": "async",
+            "audio_format": "wav",
+            "usage_characters": 0,
+            "file_id": "95157322514496"
+          },
+          "artifactKey": "audio",
+          "baseUrl": "https://api.minimax.cn/",
+          "apiKey": "local-only",
+          "data": {
+            "file_id": 95157322514496,
+            "audio_url": "https://other.example.org/test"
+          }
+        }
+      ],
+      "expected": {
+        "method": "GET",
+        "url": "https://api.minimax.cn/v1/files/retrieve_content?file_id=95157322514496",
+        "headers": {
+          "Authorization": "Bearer local-only"
+        }
+      }
+    },
+    {
+      "name": "reject missing audio on download",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "artifactKey": "audio",
+          "data": {
+            "file_id": "invalid"
+          }
+        }
+      ],
+      "expectedError": "artifact_not_found"
+    },
+    {
+      "name": "reject unsupported artifact keys",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "artifactKey": "video",
+          "data": {
+            "data": {
+              "audio": "https://cdn.example.org/s.mp3"
+            }
+          }
+        }
+      ],
+      "expectedError": "artifact_not_found"
+    },
+    {
+      "name": "reject a partially valid hex byte",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "body": "{\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"},\"data\":{\"status\":2,\"audio\":\"fa0z\"}}",
+          "status": 200
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiniMax returned no valid completed audio"
+        }
+      }
+    },
+    {
+      "name": "reject incomplete non-streaming audio",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "body": "{\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"},\"data\":{\"status\":1,\"audio\":\"00\"}}",
+          "status": 200
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiniMax returned no valid completed audio"
+        }
+      }
+    },
+    {
+      "name": "upstream HTTP failure cannot masquerade as successful audio",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "body": "{\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"},\"data\":{\"status\":2,\"audio\":\"00\"}}",
+          "status": 503
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 503,
+          "message": "MiniMax rejected the speech request"
+        }
+      }
+    },
+    {
+      "name": "binary stream preserves bytes",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "state": {
+            "format": "mp3",
+            "sse": false
+          }
+        },
+        {
+          "data": "{\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"},\"data\":{\"status\":1,\"audio\":\"0080ff\"}}"
+        }
+      ],
+      "expected": {
+        "chunks": [
+          {
+            "bodyBase64": "AID/"
+          }
+        ],
+        "contentType": "audio/mpeg"
+      }
+    },
+    {
+      "name": "final event does not fabricate absent usage",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "state": {
+            "format": "mp3",
+            "sse": true
+          }
+        },
+        {
+          "data": "{\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"},\"data\":{\"status\":2,\"audio\":\"\"}}"
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "data": {
+              "type": "speech.audio.done"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "final event keeps explicit zero and omits an empty delta",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "state": {
+            "format": "mp3",
+            "sse": true
+          }
+        },
+        {
+          "data": "{\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"},\"data\":{\"status\":2,\"audio\":\"\"},\"extra_info\":{\"usage_characters\":0}}"
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "data": {
+              "type": "speech.audio.done",
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "total_tokens": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reject an unrecognized audio stream status",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "state": {
+            "format": "mp3",
+            "sse": true
+          }
+        },
+        {
+          "data": "{\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"},\"data\":{\"status\":3,\"audio\":\"ff\"}}"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiniMax returned an unknown audio stream status"
+        }
+      }
+    },
+    {
+      "name": "reject odd-length hex stream data",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "state": {
+            "format": "mp3",
+            "sse": true
+          }
+        },
+        {
+          "data": "{\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"},\"data\":{\"status\":1,\"audio\":\"fff\"}}"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiniMax returned invalid streaming audio"
+        }
+      }
+    },
+    {
+      "name": "stream termination does not synthesize another done event",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "state": {
+            "sse": true
+          }
+        },
+        {
+          "done": true
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "Speech PCM defaults to 24 kHz mono for the audio relay",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "baseUrl": "https://api.minimax.cn",
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "speech-2.8-turbo",
+          "stream": false,
+          "body": {
+            "model": "speech-2.8-turbo",
+            "input": "Hello",
+            "voice": "alloy",
+            "response_format": "pcm"
+          }
+        }
+      ],
+      "expected": {
+        "path": "/v1/t2a_v2",
+        "method": "POST",
+        "stream": false,
+        "body": {
+          "model": "speech-2.8-turbo",
+          "stream": false,
+          "output_format": "hex",
+          "text": "Hello",
+          "voice_setting": {
+            "voice_id": "male-qn-qingse",
+            "speed": 1,
+            "vol": 1,
+            "pitch": 0
+          },
+          "audio_setting": {
+            "sample_rate": 24000,
+            "bitrate": 128000,
+            "format": "pcm",
+            "channel": 1
+          }
+        },
+        "state": {
+          "format": "pcm",
+          "sse": false
+        }
+      }
+    },
+    {
+      "name": "reject incompatible Speech PCM channel count",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "baseUrl": "https://api.minimax.cn",
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "speech-2.8-turbo",
+          "stream": false,
+          "body": {
+            "model": "speech-2.8-turbo",
+            "input": "Hello",
+            "voice": "alloy",
+            "response_format": "pcm",
+            "audio_setting": {
+              "channel": 2
+            }
+          }
+        }
+      ],
+      "expectedError": "Speech PCM output requires 24000 Hz mono audio"
+    },
+    {
+      "name": "no channel credential on signed sync downloads",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "apiKey": "local-only",
+          "authHeader": "Bearer local-only",
+          "artifactKey": "audio",
+          "state": {
+            "mode": "sync"
+          },
+          "data": {
+            "data": {
+              "audio": "https://media.example.org/voice.mp3?signature=test-only"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://media.example.org/voice.mp3?signature=test-only",
+        "method": "GET",
+        "credentialless": true
+      }
+    },
+    {
+      "name": "do not send an async content request without a credential",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "baseUrl": "https://api.minimax.cn",
+          "artifactKey": "audio",
+          "state": {
+            "mode": "async",
+            "file_id": "95157322514496"
+          }
+        }
+      ],
+      "expectedError": "Missing MiniMax API key"
+    }
+  ]
+}
