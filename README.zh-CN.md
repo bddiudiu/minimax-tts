@@ -13,6 +13,20 @@ locale: zh-CN
 4. 选择用户分组和账号已开通的模型。需要 Speech 时启用对应转发路由。使用别名时，将别名加入渠道模型列表，再映射到下表中的实际模型。
 5. 分别配置任务价格和普通 Speech 价格。使用签名下载链接时，将 `TaskPublicAddress` 或其回退项 `ServerAddress` 设为客户端可访问的网关地址。异步合成需要开启后台任务轮询。
 
+## 避免重复提交
+
+使用 **`POST /v1/audio/speech`** 时，将下面这条规则合并到渠道的请求头覆盖配置。所有承接同一模型的渠道都要配置，包括故障切换渠道。
+
+```json
+{"X-Stainless-Retry-Count":"{client_header:X-Stainless-Retry-Count}"}
+```
+
+首次请求须携带 `X-Stainless-Retry-Count: 0`。[OpenAI Go SDK](https://github.com/openai/openai-go/blob/v1.12.0/README.md#retries) 会自动设置计数。用 curl 单次调用时传 0，保持自动重试关闭。切勿在渠道里把值固定为 0。缺少计数、计数无效或大于 0 时，插件会在联系厂商前阻止 Speech 请求。官方 rc.53 可能对被拦截的请求返回 HTTP 500。
+
+Speech 直接返回音频，无需先合成再下载临时文件。该入口不生成可恢复的网关任务 ID。响应丢失时，首次合成仍可能已完成并计费。请先核对消费日志，确认后再决定是否发起新请求。
+
+**需要重新下载时，请用任务接口。** 只提交一次，保存网关返回的 `task_id`。源文件有效期内，下载失败只重试原任务的产物 GET。任务提交允许客户端省略计数，携带时只接受 0。请关闭无计数客户端和代理对 POST 的自动重试。上游超时且受理结果不明时，避免网关自动重发或切换渠道。插件无法跨请求保存幂等记录，重新发起 POST、重置计数或代理重放仍可能产生新费用。上游状态未知时，预扣可能保留至后续轮询确认结果或网关判定超时。
+
 ## 支持模型
 
 | 系列 | HD | Turbo |
@@ -53,7 +67,7 @@ locale: zh-CN
 
 提交时按输入文本预估字符数，首次计费音色数预留为 0。同步任务按 `extra_info.usage_characters` 结算，异步任务完成后采用创建时保存的 `usage_characters`。上游明确返回 0 时按 0 结算，字段缺失或异常时保留该项预估。异步接口未提供首次计费音色数，本插件不对异步任务追加音色费用。
 
-**Speech 接口**单独使用模型的普通音频转发定价，例如按次定价。该入口不使用任务计费表达式，也不追加首次音色费用。二进制响应由网关估算音频用量。SSE 结束事件在收到有效字符数时将其写入 `input_tokens`。
+**Speech 接口**使用普通模型定价。为使二进制和 SSE 在 rc.53 上按相同规则扣费，请给对外模型及别名选择阶梯表达式定价。可以使用 `tier("request", fixed(P))`，保存前将 `P` 换成每次请求的美元单价数值。请用测试令牌分别核对两种模式。二进制音频没有任务用量字段。SSE 结束事件可将厂商返回的有效字符数写入 `input_tokens`。需要按字符结算时，请使用任务接口。 该入口不另收首次音色费用。
 
 ## 调用示例
 
@@ -79,6 +93,7 @@ curl https://gateway.example.com/v1/tasks/bddiudiu_minimax-tts \
 
 ```bash
 curl --fail-with-body https://gateway.example.com/v1/audio/speech \
+  -H 'X-Stainless-Retry-Count: 0' \
   -H 'Authorization: Bearer sk-...' \
   -H 'Content-Type: application/json' \
   -d '{"model":"speech-2.8-turbo","input":"你好，世界！","voice":"nova","response_format":"mp3"}' \

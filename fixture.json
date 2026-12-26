@@ -1003,6 +1003,9 @@
         "state": {
           "format": "mp3",
           "sse": false
+        },
+        "headers": {
+          "X-Stainless-Retry-Count": "unverified"
         }
       }
     },
@@ -1052,6 +1055,9 @@
         "state": {
           "format": "mp3",
           "sse": true
+        },
+        "headers": {
+          "X-Stainless-Retry-Count": "unverified"
         }
       }
     },
@@ -2154,7 +2160,7 @@
       ],
       "expected": {
         "error": {
-          "status": 502,
+          "status": 424,
           "message": "MiniMax returned no valid completed audio"
         }
       }
@@ -2175,7 +2181,7 @@
       ],
       "expected": {
         "error": {
-          "status": 502,
+          "status": 424,
           "message": "MiniMax returned no valid completed audio"
         }
       }
@@ -2196,7 +2202,7 @@
       ],
       "expected": {
         "error": {
-          "status": 503,
+          "status": 424,
           "message": "MiniMax rejected the speech request"
         }
       }
@@ -2293,7 +2299,7 @@
       ],
       "expected": {
         "error": {
-          "status": 502,
+          "status": 424,
           "message": "MiniMax returned an unknown audio stream status"
         }
       }
@@ -2314,7 +2320,7 @@
       ],
       "expected": {
         "error": {
-          "status": 502,
+          "status": 424,
           "message": "MiniMax returned invalid streaming audio"
         }
       }
@@ -2378,6 +2384,9 @@
         "state": {
           "format": "pcm",
           "sse": false
+        },
+        "headers": {
+          "X-Stainless-Retry-Count": "unverified"
         }
       }
     },
@@ -2443,6 +2452,226 @@
         }
       ],
       "expectedError": "Missing MiniMax API key"
+    },
+    {
+      "name": "outbound submission with retry marker 0",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://api.minimax.cn/v1/t2a_v2",
+          "headers": {
+            "x-stainless-retry-count": "0"
+          }
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "outbound submission with retry marker 1",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://api.minimax.cn/v1/t2a_v2",
+          "headers": {
+            "x-stainless-retry-count": "1"
+          }
+        }
+      ],
+      "expectedError": "Automatic speech resubmission blocked"
+    },
+    {
+      "name": "outbound submission with retry marker 2",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://api.minimax.cn/v1/t2a_v2",
+          "headers": {
+            "x-stainless-retry-count": "2"
+          }
+        }
+      ],
+      "expectedError": "Automatic speech resubmission blocked"
+    },
+    {
+      "name": "outbound submission with retry marker -1",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://api.minimax.cn/v1/t2a_v2",
+          "headers": {
+            "x-stainless-retry-count": "-1"
+          }
+        }
+      ],
+      "expectedError": "Automatic speech resubmission blocked"
+    },
+    {
+      "name": "outbound submission with retry marker 00",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://api.minimax.cn/v1/t2a_v2",
+          "headers": {
+            "x-stainless-retry-count": "00"
+          }
+        }
+      ],
+      "expectedError": "Automatic speech resubmission blocked"
+    },
+    {
+      "name": "outbound submission with retry marker unverified",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://api.minimax.cn/v1/t2a_v2",
+          "headers": {
+            "x-stainless-retry-count": "unverified"
+          }
+        }
+      ],
+      "expectedError": "Speech requires X-Stainless"
+    },
+    {
+      "name": "outbound submission with retry marker abc",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://api.minimax.cn/v1/t2a_v2",
+          "headers": {
+            "x-stainless-retry-count": "abc"
+          }
+        }
+      ],
+      "expectedError": "Automatic speech resubmission blocked"
+    },
+    {
+      "name": "retry markers do not prevent GET downloads",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "GET",
+          "url": "https://media.example.com/a.mp3",
+          "headers": {
+            "X-Stainless-Retry-Count": "2"
+          }
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "reject SDK retries on native submissions",
+      "hook": "native",
+      "args": [
+        {
+          "body": {
+            "kind": "json",
+            "value": {
+              "text": "你好!",
+              "voice_setting": {
+                "voice_id": "male-qn-qingse",
+                "speed": 1.2
+              },
+              "audio_setting": {
+                "format": "mp3",
+                "sample_rate": 32000
+              }
+            }
+          },
+          "requestHeaders": {
+            "X-Stainless-Retry-Count": "1"
+          }
+        }
+      ],
+      "member": "createSyncSpeech",
+      "expectedError": "Automatic speech resubmission blocked"
+    },
+    {
+      "name": "reject retries before reserving quota",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "model": "tts-hd-alias",
+          "upstreamModel": "speech-2.8-hd",
+          "baseUrl": "https://api.minimax.cn/",
+          "apiKey": "minimax-test-key",
+          "action": "t2a_sync",
+          "requestBody": {
+            "text": "你好!",
+            "voice_setting": {
+              "voice_id": "male-qn-qingse",
+              "speed": 1.2
+            },
+            "audio_setting": {
+              "format": "mp3",
+              "sample_rate": 32000
+            }
+          },
+          "requestHeaders": {
+            "X-Stainless-Retry-Count": "1"
+          }
+        }
+      ],
+      "expectedError": "Automatic speech resubmission blocked"
+    },
+    {
+      "name": "reject SDK retries on generic submissions",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "model": "tts-hd-alias",
+          "upstreamModel": "speech-2.8-hd",
+          "baseUrl": "https://api.minimax.cn/",
+          "apiKey": "minimax-test-key",
+          "action": "t2a_sync",
+          "requestBody": {
+            "text": "你好!",
+            "voice_setting": {
+              "voice_id": "male-qn-qingse",
+              "speed": 1.2
+            },
+            "audio_setting": {
+              "format": "mp3",
+              "sample_rate": 32000
+            }
+          },
+          "requestHeaders": {
+            "X-Stainless-Retry-Count": "2"
+          }
+        }
+      ],
+      "expectedError": "Automatic speech resubmission blocked"
+    },
+    {
+      "name": "malformed retryable upstream error is sanitized",
+      "hook": "convertResponse",
+      "args": [
+        {},
+        {
+          "body": "not json",
+          "status": 503
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 424,
+          "message": "MiniMax returned an invalid JSON response"
+        }
+      }
     }
   ]
 }

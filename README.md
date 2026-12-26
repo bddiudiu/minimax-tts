@@ -15,6 +15,20 @@ Use MiniMax T2A for short speech, long-form narration, or OpenAI-compatible audi
 4. Select the user groups and models your MiniMax account can access. Enable the Speech relay route if required. For an alias, add it to the channel and map it to a model below.
 5. Configure task prices and ordinary Speech prices separately. For signed downloads, set `TaskPublicAddress` or its fallback `ServerAddress` to a gateway URL clients can reach. Keep background task polling enabled for asynchronous jobs.
 
+## Preventing duplicate submissions
+
+**For `POST /v1/audio/speech`**, merge this entry into the channel's request header override. Apply it on every channel serving the model, including failover routes.
+
+```json
+{"X-Stainless-Retry-Count":"{client_header:X-Stainless-Retry-Count}"}
+```
+
+The first request must carry `X-Stainless-Retry-Count: 0`. The [OpenAI Go SDK](https://github.com/openai/openai-go/blob/v1.12.0/README.md#retries) sends a counter automatically. For a one-off curl call, send zero and leave retries off. Never hard-code zero in the channel. Missing or invalid counters and positive retry counts stop Speech before it contacts the provider. New API rc.53 may return HTTP 500 for a blocked attempt.
+
+Speech returns inline audio without an intermediate file download. It has no persistent gateway task ID. A lost response can still leave one completed, billable synthesis. Check the first request in the usage log before starting another.
+
+**For recoverable downloads**, submit a task once and save its public `task_id`. Retry the artifact GET with that ID while the source is valid. Task submissions accept clients without a counter and reject nonzero counts when supplied. Disable automatic POST retries for such clients and for any proxy that replays requests. Avoid gateway resubmission or failover after an ambiguous upstream timeout. A fresh POST, a reset counter or a transparent replay can create another billable job. The plugin has no shared idempotency store. If the provider returns an unknown status, the reservation may remain until a later poll or the gateway timeout.
+
 ## Models
 
 | Family | HD | Turbo |
@@ -55,7 +69,7 @@ The gateway uses its `token` unit for the million-character price scale. The plu
 
 The gateway reserves the input estimate and zero custom voices. Synchronous completion uses `extra_info.usage_characters`. Asynchronous completion uses `usage_characters` saved from job creation. A valid zero overrides the estimate. Missing or invalid measurements leave the corresponding reservation unchanged. The asynchronous API does not report first-use voice counts, so this plugin adds no voice charge for asynchronous jobs.
 
-**Speech** uses the model's ordinary audio relay price. Configure it separately, for example as a per-request price. Task expressions and first-use voice charges do not apply to this endpoint. Binary output uses the gateway's audio estimation. An SSE completion reports valid MiniMax character usage as `input_tokens` when available.
+**Speech** uses ordinary model billing, separate from the task override. For consistent binary and SSE charges on rc.53, choose tiered expression pricing on the public model (and any aliases). Use a fixed request price such as `tier("request", fixed(P))` after replacing `P` with your numeric USD price per request. Verify both modes against a test token. Binary audio has no task usage fields. An SSE completion can report the provider's valid character count in `input_tokens`. Use a task for character-based billing. Speech adds no first-use voice charge.
 
 ## Examples
 
@@ -81,6 +95,7 @@ Save a binary Speech response directly.
 
 ```bash
 curl --fail-with-body https://gateway.example.com/v1/audio/speech \
+  -H 'X-Stainless-Retry-Count: 0' \
   -H 'Authorization: Bearer sk-...' \
   -H 'Content-Type: application/json' \
   -d '{"model":"speech-2.8-turbo","input":"Hello world!","voice":"nova","response_format":"mp3"}' \

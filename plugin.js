@@ -13,7 +13,7 @@ export const meta = {
     zh: "MiniMax 语音合成",
   },
   icon: "Minimax.Color",
-  version: "1.0.0",
+  version: "1.0.1",
   author: {
     name: "bddiudiu",
     url: "https://github.com/bddiudiu",
@@ -374,7 +374,6 @@ function safeMiniMaxError(code) {
 function httpStatusForMiniMaxCode(code) {
   if (code === 1004 || code === 2049) return 401;
   if (code === 1008 || code === 2053 || code === 2067) return 402;
-  if (code === 1002 || code === 1039 || code === 1045) return 429;
   if (
     code === 1026 ||
     code === 1042 ||
@@ -391,7 +390,7 @@ function httpStatusForMiniMaxCode(code) {
   ) {
     return 400;
   }
-  return 502;
+  return 424;
 }
 
 function bearerAuth(ctx) {
@@ -856,6 +855,7 @@ function normalizeSpeechRequest(rawBody, action, model, options) {
 }
 
 function decodeNativeSubmit(ctx, action) {
+  rejectAutomaticResubmit(ctx && ctx.requestHeaders);
   if (!ctx || !ctx.body || ctx.body.kind !== "json") {
     throw new Error("JSON body required");
   }
@@ -962,7 +962,29 @@ export const native = {
   },
 };
 
+// New API exposes client headers to task hooks. For provider requests the
+// channel must replace the sentinel with the client header before signRequest.
+// Never block a poll or an artifact download, only a repeated submission.
+function rejectAutomaticResubmit(headers) {
+  for (const name of Object.keys(headers || {})) {
+    if (name.toLowerCase() !== "x-stainless-retry-count") continue;
+    const count = String(headers[name]).trim();
+    if (count === "unverified") {
+      throw new Error("Speech requires X-Stainless-Retry-Count. Forward the client header in the channel settings.");
+    }
+    if (count !== "0") {
+      throw new Error("Automatic speech resubmission blocked. Check the original job before submitting another request.");
+    }
+  }
+}
+
+export function signRequest(_ctx, request) {
+  if (request.method === "POST") rejectAutomaticResubmit(request.headers);
+  return {};
+}
+
 export function buildSubmitRequest(ctx) {
+  rejectAutomaticResubmit(ctx.requestHeaders);
   const action = resolveAction(ctx);
   const model = trimmed(ctx && (ctx.upstreamModel || ctx.model));
   if (!meta.models.includes(model)) {
@@ -999,6 +1021,7 @@ export function buildSubmitRequest(ctx) {
 
 export function extractUsage(ctx) {
   if (ctx && ctx.usagePurpose === "billing_ratios") return null;
+  rejectAutomaticResubmit(ctx && ctx.requestHeaders);
   const action = resolveAction(ctx);
   const model = trimmed(ctx && (ctx.upstreamModel || ctx.model));
   const { characters } = normalizeSpeechRequest(ctx.requestBody, action, model, { isRelay: false });
@@ -1232,6 +1255,7 @@ export function convertRequest(_ctx, request) {
     return {
       path: "/v1/t2a_v2",
       method: "POST",
+      headers: { "X-Stainless-Retry-Count": "unverified" },
       stream: true,
       body: Object.assign(
         {
@@ -1251,6 +1275,7 @@ export function convertRequest(_ctx, request) {
   return {
     path: "/v1/t2a_v2",
     method: "POST",
+    headers: { "X-Stainless-Retry-Count": "unverified" },
     stream: false,
     body: Object.assign(
       {
@@ -1269,14 +1294,19 @@ export function convertRequest(_ctx, request) {
 
 // Keep upstream bodies and messages out of client errors. MiniMax can also
 // return a business error in a successful HTTP response.
+function safeSpeechStatus(status) {
+  if (status === 400 || status === 401 || status === 403 || status === 404 || status === 422) return status;
+  return 424;
+}
+
 function speechResponseError(body, status) {
   const code = body && body.base_resp && body.base_resp.status_code;
   if (Number.isSafeInteger(code) && code > 0) {
     return { status: httpStatusForMiniMaxCode(code), message: safeMiniMaxError(code), code: String(code) };
   }
-  if (status >= 400 && status <= 599) return { status, message: "MiniMax rejected the speech request" };
+  if (status >= 400 && status <= 599) return { status: safeSpeechStatus(status), message: "MiniMax rejected the speech request" };
   if (status < 200 || status >= 300 || code !== 0) {
-    return { status: 502, message: "MiniMax returned an invalid speech response" };
+    return { status: 424, message: "MiniMax returned an invalid speech response" };
   }
   return null;
 }
@@ -1286,7 +1316,7 @@ export function convertResponse(ctx, response) {
   try {
     body = JSON.parse(response.body);
   } catch (_) {
-    const status = response.status >= 400 && response.status <= 599 ? response.status : 502;
+    const status = safeSpeechStatus(response.status);
     return { error: { status, message: "MiniMax returned an invalid JSON response" } };
   }
   const error = speechResponseError(body, response.status);
@@ -1294,11 +1324,11 @@ export function convertResponse(ctx, response) {
   const format = (ctx.state && ctx.state.format) || "mp3";
   const extra = plainObject(body.extra_info) || {};
   if (extra.audio_format !== undefined && extra.audio_format !== format) {
-    return { error: { status: 502, message: "MiniMax returned an unexpected audio format" } };
+    return { error: { status: 424, message: "MiniMax returned an unexpected audio format" } };
   }
   const data = plainObject(body.data);
   const audio = data && data.status === 2 && hexToBase64(data.audio);
-  if (!audio) return { error: { status: 502, message: "MiniMax returned no valid completed audio" } };
+  if (!audio) return { error: { status: 424, message: "MiniMax returned no valid completed audio" } };
   return { bodyBase64: audio, contentType: mimeTypeForFormat(format) };
 }
 
@@ -1312,18 +1342,18 @@ export function convertStreamEvent(ctx, input) {
   try {
     body = JSON.parse(jsonText);
   } catch (_) {
-    return { error: { status: 502, message: "MiniMax returned an invalid streaming chunk" } };
+    return { error: { status: 424, message: "MiniMax returned an invalid streaming chunk" } };
   }
   const error = speechResponseError(body, 200);
   if (error) return { error };
   const state = plainObject(ctx.state) || {};
   const data = plainObject(body.data);
   if (!data || (data.status !== 1 && data.status !== 2)) {
-    return { error: { status: 502, message: "MiniMax returned an unknown audio stream status" } };
+    return { error: { status: 424, message: "MiniMax returned an unknown audio stream status" } };
   }
   const audio = hexToBase64(data.audio);
   if (!audio && (data.status === 1 || data.audio)) {
-    return { error: { status: 502, message: "MiniMax returned invalid streaming audio" } };
+    return { error: { status: 424, message: "MiniMax returned invalid streaming audio" } };
   }
   if (!state.sse) {
     if (!audio) return {};
