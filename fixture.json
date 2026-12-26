@@ -1003,9 +1003,6 @@
         "state": {
           "format": "mp3",
           "sse": false
-        },
-        "headers": {
-          "X-Stainless-Retry-Count": "unverified"
         }
       }
     },
@@ -1055,9 +1052,6 @@
         "state": {
           "format": "mp3",
           "sse": true
-        },
-        "headers": {
-          "X-Stainless-Retry-Count": "unverified"
         }
       }
     },
@@ -2384,9 +2378,6 @@
         "state": {
           "format": "pcm",
           "sse": false
-        },
-        "headers": {
-          "X-Stainless-Retry-Count": "unverified"
         }
       }
     },
@@ -2541,7 +2532,7 @@
           }
         }
       ],
-      "expectedError": "Speech requires X-Stainless"
+      "expectedError": "Automatic speech resubmission blocked"
     },
     {
       "name": "outbound submission with retry marker abc",
@@ -2672,6 +2663,34 @@
           "message": "MiniMax returned an invalid JSON response"
         }
       }
+    },
+    {
+      "name": "allow a submission without the optional retry counter",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://speech.example.com/submit",
+          "headers": {}
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "allow unrelated headers without a retry counter",
+      "hook": "signRequest",
+      "args": [
+        {},
+        {
+          "method": "POST",
+          "url": "https://speech.example.com/submit",
+          "headers": {
+            "X-Client-Tag": "test"
+          }
+        }
+      ],
+      "expected": {}
     }
   ]
 }

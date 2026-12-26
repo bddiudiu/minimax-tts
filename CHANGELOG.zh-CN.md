@@ -1,22 +1,18 @@
 ---
 changelogVersion: 1
 plugin: "bddiudiu_minimax-tts"
-version: "1.0.1"
+version: "1.0.2"
 locale: zh-CN
 ---
 # Changelog
 
-## [1.0.1]
+## [1.0.2]
 
 ### Changed
 
-- Speech 在输出开始前遇到结果不确定的上游错误或无效音频时，返回 HTTP 424。
-
-### Fixed
-
-- 拦截客户端携带非零重试计数的重复提交，保留原任务查询和下载能力。
+- 允许客户端直接使用 `/v1/audio/speech`，无需提供重试计数或配置渠道请求头转发。
+- 保留对已转发的非零或无效重试计数的拦截，未携带计数的请求仍能正常提交。
 
 ### Migration
 
-- 按使用说明配置渠道请求头覆盖，转发客户端的 `X-Stainless-Retry-Count`。Speech 首次请求必须携带值为 0 的计数。
-- 客户端无法提供计数或需要重试下载时，请使用任务接口。
+- 如果客户端会在重试时递增 `X-Stainless-Retry-Count`，请保留已有的动态转发规则。若无法获取计数，请关闭客户端对合成 POST 的自动重试。

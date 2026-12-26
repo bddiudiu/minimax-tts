@@ -13,7 +13,7 @@ export const meta = {
     zh: "MiniMax 语音合成",
   },
   icon: "Minimax.Color",
-  version: "1.0.1",
+  version: "1.0.2",
   author: {
     name: "bddiudiu",
     url: "https://github.com/bddiudiu",
@@ -962,16 +962,13 @@ export const native = {
   },
 };
 
-// New API exposes client headers to task hooks. For provider requests the
-// channel must replace the sentinel with the client header before signRequest.
+// Task hooks receive the client headers directly. Speech can inspect only
+// headers the gateway forwards. An absent counter is valid for ordinary clients.
 // Never block a poll or an artifact download, only a repeated submission.
 function rejectAutomaticResubmit(headers) {
   for (const name of Object.keys(headers || {})) {
     if (name.toLowerCase() !== "x-stainless-retry-count") continue;
     const count = String(headers[name]).trim();
-    if (count === "unverified") {
-      throw new Error("Speech requires X-Stainless-Retry-Count. Forward the client header in the channel settings.");
-    }
     if (count !== "0") {
       throw new Error("Automatic speech resubmission blocked. Check the original job before submitting another request.");
     }
@@ -1255,7 +1252,6 @@ export function convertRequest(_ctx, request) {
     return {
       path: "/v1/t2a_v2",
       method: "POST",
-      headers: { "X-Stainless-Retry-Count": "unverified" },
       stream: true,
       body: Object.assign(
         {
@@ -1275,7 +1271,6 @@ export function convertRequest(_ctx, request) {
   return {
     path: "/v1/t2a_v2",
     method: "POST",
-    headers: { "X-Stainless-Retry-Count": "unverified" },
     stream: false,
     body: Object.assign(
       {
